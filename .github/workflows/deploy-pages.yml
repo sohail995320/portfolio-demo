@@ -1,0 +1,53 @@
+name: Deploy portfolio to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Unzip portfolio
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p extracted _site
+          unzip -o portfolio-demo.zip -d extracted
+          if [ -f extracted/index.html ]; then
+            cp -a extracted/. _site/
+          else
+            index_file="$(find extracted -name index.html -type f | head -n 1)"
+            if [ -z "$index_file" ]; then
+              echo "No index.html found in portfolio-demo.zip" >&2
+              find extracted -type f >&2
+              exit 1
+            fi
+            cp -a "$(dirname "$index_file")/." _site/
+          fi
+          test -f _site/index.html
+          ls -la _site
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
